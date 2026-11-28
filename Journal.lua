@@ -25,11 +25,16 @@ local Say, Warn = SFR.Say, SFR.Warn
 -- Verified in-game 2026-11-10: Forever = 18, Classic Era = 2, Retail = 1.
 -- TBC Anniversary = 5
 --
+-- MoP Classic = 19 is NOT verified -- confirm with /dump WOW_PROJECT_ID on a
+-- MoP character. An unknown id is not a failure: CurrentExpansion falls back
+-- to "Project <n>", which records the raw number honestly rather than
+-- mislabelling it.
 local PROJECT_NAMES = {
     [1] = "Retail",
     [2] = "Classic Era",
     [18] = "Forever",
     [5] = "TBC",
+    [19] = "MoP",
 }
 
 ----------------------------------------------------------------------
@@ -114,6 +119,55 @@ local function PrintHistory()
     end
 end
 
+-- The inspection view. FormatEvent is the prose summary and deliberately
+-- drops most of the entry; this prints what it leaves out, so every field
+-- the addon records can be read in game rather than through /dump.
+--
+-- Raw field names on purpose: what is being inspected IS the stored shape.
+local function PrintHistoryLevel(level)
+    local counter = 0
+    for _, v in ipairs(SFR_Data.history) do
+        if v.level == level then
+            print(FormatEvent(v))
+            print(("      zone:       %s"):format(tostring(v.zone or "?")))
+            -- the raw WOW_PROJECT_ID; expansion above is derived from it
+            print(("      project:    %s"):format(tostring(v.project or "?")))
+            print(("      evidence:   %s"):format(tostring(v.evidence or "?")))
+            print(("      time:       %s"):format(date("%Y-%m-%d %H:%M", v.time or 0)))
+
+            -- Absent on every entry before 1.2.1, and on kinds that take no
+            -- picture. completedAt is absent on older ones again -- "?" is the
+            -- honest display for a field that was never written.
+            local s = v.screenshot
+            if s then
+                print(("      screenshot: %s / %s / completed %s"):format(
+                    tostring(s.trigger or "?"),
+                    tostring(s.status or "?"),
+                    tostring(s.completedAt or "?")))
+            end
+
+            -- detail's keys vary by kind: gap has from/to, reset has
+            -- message/run, level has none. Walking it generically means new
+            -- kinds display without touching this function.
+            -- pairs, not ipairs: these are string keys.
+            if v.detail then
+                print("      detail:")
+                for k, val in pairs(v.detail) do
+                    print(("          %s = %s"):format(tostring(k), tostring(val)))
+                end
+            end
+
+            counter = counter + 1
+        end
+    end
+    if counter == 0 then
+        Say("No level #" .. tostring(level) .. ". Try /sfr history")
+    
+    elseif counter > 1 then
+        Say("There are " .. counter .. " number of level #" .. tostring(level) .. ".")
+    end
+end
+
 ----------------------------------------------------------------------
 -- Events
 ----------------------------------------------------------------------
@@ -162,8 +216,9 @@ end)
 -- Exports
 ----------------------------------------------------------------------
 
-SFR.LogEvent         = LogEvent
-SFR.CurrentExpansion = CurrentExpansion
-SFR.CurrentRules     = CurrentRules
-SFR.FormatEvent      = FormatEvent
-SFR.PrintHistory     = PrintHistory
+SFR.LogEvent            = LogEvent
+SFR.CurrentExpansion    = CurrentExpansion
+SFR.CurrentRules        = CurrentRules
+SFR.FormatEvent         = FormatEvent
+SFR.PrintHistory        = PrintHistory
+SFR.PrintHistoryLevel   = PrintHistoryLevel

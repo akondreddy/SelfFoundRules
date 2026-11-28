@@ -17,6 +17,7 @@
       /sfr resets           history of previous runs
       /sfr history          the level-by-level chronicle
       /sfr show <n>         full detail of archived run #n
+      /sfr export           exports data about character to chat
 -------------------------------------------------------------------]]--
 
 local ADDON, SFR = ...
@@ -25,7 +26,9 @@ local Say, InitDB         = SFR.Say, SFR.InitDB
 local PrintHistory        = SFR.PrintHistory
 local ArchiveAndReset     = SFR.ArchiveAndReset
 local PrintResetHistory   = SFR.PrintResetHistory
+local PrintHistoryLevel   = SFR.PrintHistoryLevel
 local ShowReset           = SFR.ShowReset
+local BuildExport         = SFR.BuildExport
 
 ----------------------------------------------------------------------
 -- Login greeting
@@ -105,10 +108,17 @@ SlashCmdList["SELFFOUNDRULES"] = function(msg)
     elseif cmd == "resets" then
         PrintResetHistory()
     elseif cmd == "history" then
-        PrintHistory()
+        if rest == "" then
+           PrintHistory() 
+        else
+            PrintHistoryLevel(tonumber(rest))
+        end
 
     elseif cmd == "show" then
         ShowReset(tonumber(rest))
+    
+    elseif cmd == "export" then
+        print(BuildExport())
 
     else
         local s = SFR_Data.started or {}
@@ -128,7 +138,7 @@ SlashCmdList["SELFFOUNDRULES"] = function(msg)
             print(("  Status: |cffFF5252BROKEN|r (%d violations) — /sfr log"):format(
                 #SFR_Data.violations))
         end
-        print("  Commands: log | history | strict | pause | screenshots | reset <msg> | resets | show <n>")
+        print("  Commands: log | history | strict | pause | screenshots | reset <msg> | resets | show <n> | export")
     end
 end
 
