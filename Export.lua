@@ -78,14 +78,26 @@ end
 
 local function WriteHeader(out)
     table.insert(out, Row("SFR-EXPORT", FORMAT_VERSION))
-    -- TODO: character, realm, exported-at, and anything else that
-    -- identifies WHOSE record this is. UnitName("player") and
-    -- GetRealmName(). Design it so an account-wide export later is
-    -- several of these blocks rather than a different format.
-    --
-    -- TODO: historyBegins -- the level the record honestly starts at.
-    -- A reader needs it to know that earlier levels were played but
-    -- never observed.
+
+    -- key/value rather than a column table, because this block describes
+    -- the document rather than listing records. An account-wide export
+    -- later is several of these blocks, not a different format.
+    table.insert(out, Row("character", UnitName("player")))
+    table.insert(out, Row("realm", GetRealmName()))
+    table.insert(out, Row("exportedAt", time()))
+    table.insert(out, Row("schema", SFR_Data.schema))
+    -- GetAddOnMetadata moved into C_AddOns on newer clients and was removed
+    -- as a global. Ask for whichever exists; an absent version is an empty
+    -- cell, not an error.
+    local meta = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
+    table.insert(out, Row("addonVersion", meta and meta(ADDON, "Version")))
+
+    -- Where the record honestly starts. Levels below this were played but
+    -- never observed, and a reader needs to know that rather than
+    -- concluding the character sprang into being at this level.
+    local b = SFR_Data.historyBegins or {}
+    table.insert(out, Row("historyBeginsLevel", b.level))
+    table.insert(out, Row("historyBeginsTime", b.time))
 end
 
 local function WriteLevels(out)
@@ -139,24 +151,82 @@ local function WriteResets(out)
 end
 
 local function WriteRuns(out)
-    -- TODO: one row per entry in SFR_Data.resets -- these are the runs
-    -- that have ENDED. Carry the counters (blocks, blocksClosed,
-    -- blocksWarned, blocksFailed), startedLevel, startedTime,
-    -- resetLevel, resetTime, resetZone, wasClean, historyAt.
+    table.insert(out, "")
+    table.insert(out, "[run]")
+
+    -- `violations` is a COUNT here; the violations themselves are in
+    -- [violation], keyed by the same run number. One fact, one place.
     --
-    -- Then one final row for the run still in progress, built from
-    -- SFR_Data.started and the live counters, with resetTime empty.
+    -- `wasClean` is the only boolean in the format: a literal "true" or
+    -- "false", not 1/0 or yes/no.
+    table.insert(out, Row("run", "message", "startedLevel", "startedTime",
+        "resetLevel", "resetTime", "resetZone",
+        "blocks", "blocksClosed", "blocksWarned", "blocksFailed",
+        "violations", "wasClean", "historyAt"))
+
+    -- Runs that have ENDED. The index is the run number -- the same value
+    -- ArchiveAndReset writes into the reset event's detail.run.
     --
-    -- Note the sub-counters are absent on runs archived before they
-    -- existed. An empty cell says "not recorded"; a 0 would claim a
-    -- measurement that was never taken.
+    -- The sub-counters are deliberately NOT defaulted to 0. They are
+    -- absent on runs archived before the breakdown existed, and an empty
+    -- cell says "not recorded" where a 0 would claim a measurement that
+    -- was never taken. (/sfr show prints them as 0; the export should not
+    -- repeat that.)
+    for i, r in ipairs(SFR_Data.resets) do
+        table.insert(out, Row(i, r.message, r.startedLevel, r.startedTime,
+            r.resetLevel, r.resetTime, r.resetZone,
+            r.blocks, r.blocksClosed, r.blocksWarned, r.blocksFailed,
+            #(r.violations or {}), r.wasClean, r.historyAt))
+    end
+
+    -- The run still in progress. It is a row here rather than a special
+    -- case elsewhere, so a reader handles one shape. The EMPTY resetTime
+    -- is what marks it as open -- that is load-bearing.
+    --
+    -- startedTime is formatted the way the archive formats it, so the
+    -- column holds one type. date() with nil would return the CURRENT
+    -- time and silently fabricate a start date, hence the guard.
+    local s = SFR_Data.started or {}
+    table.insert(out, Row(
+        #SFR_Data.resets + 1,
+        nil,                    -- no message: one is written at reset
+        s.level,
+        s.time and date("%Y-%m-%d %H:%M", s.time) or nil,
+        nil, nil, nil,          -- resetLevel / resetTime / resetZone
+        SFR_Data.blocks, SFR_Data.blocksClosed,
+        SFR_Data.blocksWarned, SFR_Data.blocksFailed,
+        #SFR_Data.violations,
+        #SFR_Data.violations == 0,
+        #SFR_Data.history))
 end
 
 local function WriteViolations(out)
-    -- TODO: violations live in two places -- SFR_Data.violations for the
-    -- current run, and inside each SFR_Data.resets[i].violations for the
-    -- archived ones. Flatten both into one table with a column saying
-    -- which run each belongs to.
+    table.insert(out, "")
+    table.insert(out, "[violation]")
+
+    -- `run` is not stored on the entry -- it comes from WHERE the entry
+    -- lives, so it is supplied here rather than read off v.
+    --
+    -- NOTE: `time` here is a formatted string from Stamp(), not the Unix
+    -- integer that [level] uses. Same column name, different type.
+    table.insert(out, Row("run", "time", "level", "zone", "what", "evidence"))
+
+    -- Archived runs first, so the section reads oldest to newest.
+    -- `or {}` because an archive from before the field existed has none,
+    -- and ipairs over an empty table is simply zero iterations.
+    for i, r in ipairs(SFR_Data.resets) do
+        for _, v in ipairs(r.violations or {}) do
+            table.insert(out, Row(i, v.time, v.level, v.zone, v.what, v.evidence))
+        end
+    end
+
+    -- The open run has no archive number yet, so it gets the one it WILL
+    -- be given. Whether it is still open is answered by the empty
+    -- resetTime in [run], not here.
+    local current = #SFR_Data.resets + 1
+    for _, v in ipairs(SFR_Data.violations) do
+        table.insert(out, Row(current, v.time, v.level, v.zone, v.what, v.evidence))
+    end
 end
 
 ----------------------------------------------------------------------

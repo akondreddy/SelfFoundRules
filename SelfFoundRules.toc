@@ -22,7 +22,7 @@
 ## Notes: No auction house, trading, guild bank, or player-sent mail. NPC mail still works.
 
 ## Author: Ashwin Kondreddy
-## Version: 1.2.1
+## Version: 1.3.0
 
 # Shown in the AddOns list and used by addon managers to find the project.
 ## X-Website: https://github.com/akondreddy/SelfFoundRules
@@ -40,6 +40,7 @@
 # Screenshots   Journal asks for a screenshot, doesn't need to know journal entry
 # Journal       before Runs, because ArchiveAndReset logs a boundary event
 # Rules         before Mail, because the inbox hooks call Violation
+# Export        after Runs, because it reads what Runs archives
 # Commands      last, because it calls into all of the above
 Core.lua
 Screenshots.lua

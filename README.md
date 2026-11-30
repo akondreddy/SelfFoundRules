@@ -1,6 +1,7 @@
 # Self-Found Rules
 
-A personal self-found ruleset for World of Warcraft Classic and TBC.
+A personal self-found ruleset for World of Warcraft Classic, TBC,
+Mists of Pandaria Classic and Warcraft Forever.
 
 No permadeath. No gear restrictions. No talent restrictions.
 Just the one thing: everything you have, you found yourself.
@@ -40,11 +41,12 @@ bundled with permadeath. This separates the two.
    World of Warcraft/_classic_era_/Interface/AddOns/    # Classic Era
    World of Warcraft/_anniversary_/Interface/AddOns/    # TBC Anniversary
    World of Warcraft/_forever_/Interface/AddOns/        # Warcraft Forever
+   World of Warcraft/_classic_/Interface/AddOns/        # MoP Classic
    ```
 3. The folder structure should look like:
    ```
    AddOns/SelfFoundRules/SelfFoundRules.toc
-   AddOns/SelfFoundRules/*.lua      (Core, Journal, Rules, Mail, Runs, Commands, Screenshots)
+   AddOns/SelfFoundRules/*.lua      (Core, Screenshots, Journal, Rules, Mail, Runs, Export, Commands)
    ```
 4. Restart WoW or `/reload`
 
@@ -60,7 +62,9 @@ bundled with permadeath. This separates the two.
 | `/sfr reset <message>` | Archive the run and start over. Message required |
 | `/sfr resets` | History of archived runs |
 | `/sfr history` | The chronicle - every level, with rules in force at the time | 
+| `/sfr history <level>` | Every recorded field for that level |
 | `/sfr show <n>` | Full detail of archived run #n |
+| `/sfr export` | Print the record as a plain-text document |
 
 ## How enforcement works
 
@@ -92,6 +96,23 @@ count, and the complete violation log.
 ```
 /sfr reset fresh start after the Deadmines group handed me a drop
 ```
+
+## Export
+
+`/sfr export` renders the whole record as a tab-separated plain-text
+document: a header block identifying the character, then one table per
+kind of record — `[level]`, `[gap]`, `[reset]`, `[run]`, `[violation]`.
+
+Each table carries its own column-name line, so a reader matches
+columns by name and new fields don't break an older parser. An empty
+cell means the field was never recorded, which is deliberately
+different from a zero — a run archived before the block breakdown
+existed shows empty counters rather than claiming three measurements
+that were never taken.
+
+Right now this prints to chat, which truncates it. The record itself
+lives in `SavedVariables/SelfFoundRules.lua`, which is the practical
+way to get the whole thing out.
 
 ## Screenshots
 
