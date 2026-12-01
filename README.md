@@ -59,6 +59,7 @@ bundled with permadeath. This separates the two.
 | `/sfr strict` | Toggle auto-close vs warn-only |
 | `/sfr pause` | Suspend enforcement (actions still logged) |
 | `/sfr screenshots` | Toggle automatic level-up screenshots |
+| `/sfr declare <what>` | Log a break the addon didn't catch. Permanent |
 | `/sfr reset <message>` | Archive the run and start over. Message required |
 | `/sfr resets` | History of archived runs |
 | `/sfr history` | The chronicle - every level, with rules in force at the time | 

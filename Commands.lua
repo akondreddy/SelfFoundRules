@@ -13,6 +13,7 @@
       /sfr strict           toggle strict mode (auto-close vs warn only)
       /sfr pause            toggle enforcement (breaks are still logged)
       /sfr screenshots      toggle automatic level-up screenshots
+      /sfr declare <what>   log a break the addon did not catch
       /sfr reset <message>  archive the current run and start over
       /sfr resets           history of previous runs
       /sfr history          the level-by-level chronicle
@@ -28,6 +29,7 @@ local ArchiveAndReset     = SFR.ArchiveAndReset
 local PrintResetHistory   = SFR.PrintResetHistory
 local PrintHistoryLevel   = SFR.PrintHistoryLevel
 local ShowReset           = SFR.ShowReset
+local Violation           = SFR.Violation
 local BuildExport         = SFR.BuildExport
 
 ----------------------------------------------------------------------
@@ -120,6 +122,29 @@ SlashCmdList["SELFFOUNDRULES"] = function(msg)
     elseif cmd == "export" then
         print(BuildExport())
 
+    -- The human-in-the-loop entry. The addon cannot see everything -- the
+    -- cached-inbox window is proof -- so the record needs a way for you to
+    -- say "this happened" when the addon missed it.
+    --
+    -- Evidence class `manual`: a human said so. That is weaker than
+    -- `observed` and stronger than `inferred`, and a reader should be able
+    -- to tell the difference.
+    --
+    -- It writes a real violation. Declaring is not a confession booth that
+    -- absolves you; it is how a break that the addon missed still lands in
+    -- the record. History is append-only, so this cannot be taken back --
+    -- which is the point, and why the confirmation below is worth the
+    -- extra keystrokes.
+    elseif cmd == "declare" then
+        if rest == "" then
+            Say("|cffFF5252Declare needs a description.|r")
+            print("  Usage:  /sfr declare <what you did>")
+            print("  Example: /sfr declare took a stack of linen from an alt's mail")
+            print("  This logs a permanent violation. It cannot be undone.")
+            return
+        end
+        Violation(rest, "manual")
+
     else
         local s = SFR_Data.started or {}
         Say("|cffFFFFFF" .. (UnitName("player") or "?") .. "|r — self-found")
@@ -138,7 +163,8 @@ SlashCmdList["SELFFOUNDRULES"] = function(msg)
             print(("  Status: |cffFF5252BROKEN|r (%d violations) — /sfr log"):format(
                 #SFR_Data.violations))
         end
-        print("  Commands: log | history | strict | pause | screenshots | reset <msg> | resets | show <n> | export")
+        print("  Commands: log | history | strict | pause | screenshots | declare <what>")
+        print("            reset <msg> | resets | show <n> | export")
     end
 end
 
